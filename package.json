@@ -1,0 +1,105 @@
+{
+  "name": "magpie-comate",
+  "version": "0.1.0",
+  "description": "magpie / OpenCode provider plugin for Baidu Comate (文心快码): Zulu agent protocol, clean public model ids, and the DuMate daily points routines.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "src",
+    "docs",
+    "scripts",
+    "tests",
+    "assets",
+    "README.md",
+    "AGENTS.md",
+    "NOTICE.md",
+    "PROVENANCE.md",
+    "ERROR-CODES.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "registry-entry.json",
+    "vendor"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "provider",
+    "comate",
+    "baidu",
+    "文心快码",
+    "dumate",
+    "搭子"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "magpie": {
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjI4IiBmaWxsPSIjMWY2ZmZmIi8+PHBhdGggZD0iTTQyIDQ0aDQ0TTQyIDY0aDMyTTQyIDg0aDQ0IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9Ijk4IiBjeT0iODQiIHI9IjEwIiBmaWxsPSIjNjdlOGY5Ii8+PC9zdmc+",
+    "name": "文心快码 Comate",
+    "maxConcurrency": 2,
+    "providers": {
+      "comate": {
+        "id": "comate",
+        "name": "文心快码 Comate",
+        "website": "https://comate.baidu.com",
+        "options": [
+          {
+            "key": "session_reuse",
+            "label": "多轮会话复用",
+            "description": "同一对话的后续轮次复用 Comate 会话，只发送新增消息与工具结果，省上游上下文。",
+            "default": true
+          },
+          {
+            "key": "mcp_tool_mode",
+            "label": "MCP 工具桥接（实验）",
+            "description": "开启后把客户端工具暴露为一个虚拟 MCP 服务器（默认关闭，使用 XML 文本约定）。",
+            "default": false
+          },
+          {
+            "key": "auto_tasks",
+            "label": "自动任务",
+            "description": "领搭子每日积分时顺手完成零成本任务并领奖（不消耗积分）。",
+            "default": true
+          },
+          {
+            "key": "auto_draw",
+            "label": "自动抽奖",
+            "description": "领搭子每日积分时顺手抽掉当日可用的免费抽奖次数。",
+            "default": true
+          },
+          {
+            "key": "risk_beacon",
+            "label": "风控心跳",
+            "description": "按官方客户端节奏发送 banti/sofire 风控心跳，保持设备指纹活跃。",
+            "default": true
+          },
+          {
+            "key": "device_mode",
+            "label": "与本机同设备",
+            "description": "关闭（默认）：每账号独立虚拟设备指纹；开启：machine 模式，与本机官方客户端同设备。",
+            "default": false
+          }
+        ]
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "probe": "node scripts/probe-live.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/magpie-provider-Zey/magpie-comate.git"
+  },
+  "homepage": "https://github.com/magpie-provider-Zey/magpie-comate#readme",
+  "bugs": {
+    "url": "https://github.com/magpie-provider-Zey/magpie-comate/issues"
+  }
+}

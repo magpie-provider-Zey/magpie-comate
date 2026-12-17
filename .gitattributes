@@ -1,0 +1,2 @@
+# Official vendor binaries/JS are carried byte-for-byte; never rewrite line endings.
+vendor/** -text

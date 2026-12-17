@@ -1,0 +1,11 @@
+{
+  "package": "magpie-comate",
+  "name": "文心快码 Comate",
+  "providers": [
+    "comate"
+  ],
+  "summary": {
+    "en": "magpie-comate connects magpie to Baidu Comate (文心快码) through the Zulu agent protocol: clean public model ids, OpenAI-compatible streaming, and the DuMate daily points routines.",
+    "zh": "magpie-comate：把百度文心快码（Comate）通过 Zulu agent 协议接进 magpie，公开模型 id 干净、OpenAI 兼容流式，并保留搭子每日签到领积分的功能。"
+  }
+}
