@@ -4,10 +4,10 @@
 
 # 文心快码 Comate for magpie
 
-### 百度文心快码的 Zulu agent 通道：公开模型 id 干净、OpenAI 兼容流式、积分卡片与搭子每日积分一并接好。
+### 百度文心快码的 Zulu agent 通道：公开模型 id 映射、OpenAI 兼容流式、积分卡片与搭子每日积分。
 
 [![version](https://img.shields.io/badge/version-0.1.0-111111)](CHANGELOG.md)
-[![models](https://img.shields.io/badge/models-16-6ea8fe)](#模型目录)
+[![models](https://img.shields.io/badge/models-account_catalog-6ea8fe)](#模型目录)
 [![channel](https://img.shields.io/badge/channel-Zulu%20agent-2f81f7)](#通道)
 [![license](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
 
@@ -21,8 +21,9 @@
 > 私人仓库，请勿外传或公开分发。
 
 把 [magpie](https://usemagpie.ai) 接到百度文心快码（Comate）：用 SaaS 的 Zulu agent 协议聊天，
-模型目录走账号真实的 `/api/v2/api/models/available`，客户端身份 `CLIENT.pluginVersion = 4.13.0`。
-登录后目录优先于随包的 18 条上游快照（公开列表 16 个：2 条 DeepSeek 重复行按指纹合并）；主登录是浏览器一键登录，自动带 Cookie 与积分。
+模型目录走账号的 `/api/v2/api/models/available`，客户端身份 `CLIENT.pluginVersion = 4.13.0`。
+登录后账号目录优先于随包的内置静态目录（`src/models.mjs`，按指纹合并 DeepSeek 重复行）；默认登录入口是
+浏览器一键登录，自动带 Cookie 与积分。
 
 ## 通道
 
@@ -36,7 +37,7 @@
   - `GET /api/key/valid/{license}` —— License 校验（`status: FORBIDDEN` 视为无效）。
   - `GET /api/v2/api/models/available` —— 账号可用模型目录（`type=ZULU&loopVersion=v2&zuluVersion=4.13.0&source=plugin`）。
   - `POST /api/aidevops/autocomate/rest/autowork/v2/{conversation,task,execute}` —— Zulu agent 的会话、任务与
-    SSE 执行；另有 `…/autowork/v1/file/upload` 上传本轮图片。
+    SSE 执行；另有 `…/autowork/v1/file/upload` 上传请求轮次中的图片。
   - `GET /api/user` —— 用百度网页 Cookie 换 License 与显示名（Cookie 登录用）。
   - `GET /api/user/agent/balance` —— 积分卡片（席位 / 增购 / 赠送 / 独立积分包四桶）。
 - 对话：流式与非流式都支持；上游 SSE 事件翻译成 OpenAI `chat.completion(.chunk)`，响应 `model` 恒为请求的
@@ -45,7 +46,7 @@
   工具暴露为虚拟 MCP 服务器 `client_tools`；Comate 内置 IDE 工具在提示里禁用，Comate 原生工具调用会映射回
   调用方的 `tool_calls`。一次请求内最多 3 轮原生 `execute`。
 - 多轮会话复用：同一对话的后续请求按消息链哈希识别续轮，只发送新增消息与工具结果（内存缓存，TTL 30 分钟、
-  最多 200 条）；复用任务失效且尚未输出时回退为新建会话并发送完整 transcript。
+  最多 200 条）；复用任务失效且未产生输出时回退为新建会话并发送完整 transcript。
 - 请求韧性与错误：首事件先预读（输出前失败走 HTTP 状态码）；流式错误帧带 `code` + `status` + 中文 `hint`；
   401 只用于登录失效，404 只用于模型不存在，不支持端点 `501`，超时落 `503/504`；所有错误文本经
   `src/redact.mjs` 脱敏。
@@ -57,8 +58,8 @@
 ## 模型目录
 
 登录后 `provider.models` 拉账号的 `GET /api/v2/api/models/available`，目录缓存 10 分钟、last-good 60 分钟、
-single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs` 的 `STATIC_MODELS_RAW` 快照。
-下表是该快照（2026-12-18，18 条上游行去重后 16 个模型）按 `profileOf` / `modelEntry` 规则导出的结果；线上目录优先。
+single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs` 的 `STATIC_MODELS_RAW` 内置静态目录。
+下表列出内置静态目录按 `profileOf` / `modelEntry` 规则导出的公开条目；登录后以账号目录为准。
 
 | 公开 id | 显示名 | 上下文 / tag | 倍率 | 看图 | 思考档 |
 |---|---|---|---|---|---|
@@ -79,37 +80,26 @@ single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs
 | `minimax-m3` | MiniMax M3 | 512,000（tag `512K`） | 0.3x | 是 | 思考开（无档位） |
 | `minimax-m2.7` | MiniMax-M2.7 | 200,000（tag `200K`） | 0.3x | 否 | 思考开（无档位） |
 
-- **版本指纹对齐（2026-12-18，模型实验室，每模型 3 样本）**：Comate 上游写着 `Deepseek V4 Flash`、
-  `Deepseek V4 Pro`、`Deepseek V4.1 Flash` 的三条目录行，指纹全部判为 **`deepseek-v4.1-flash-1214`**
-  （confidence 0.9977 / 0.9940 / 0.9999，`decision: scored`，`verified: true`，`mismatch: false`）。
-  三条是同一个真实底模，倍率却标 0.3x / 1x；只保留最便宜的 canonical 行（`deepseek-v4.1-flash`，0.3x、
-  支持看图与思考档），公开 id/显示名对齐为 `deepseek-v4.1-flash-1214` / `DeepSeek V4.1 Flash 1214`；
-  `/v1/models`、响应 `model` 回显、usage `served` 同步对齐。`DROPPED_MODELS` 把另外两条（`deepseek-v4-flash`、
-  `deepseek-v4-pro`）从公开列表移除（不再解析）。上游换部署（hash 变）时覆盖自动失效，回到上游名，需要重跑指纹。
-  指纹证据：run `202a44e1-294d-43c4-98ad-aa6700c2167c` / `8eedfc1a-e71e-4cbf-88ee-0b5f255c34c6` /
-  `0d840a7c-b9de-408e-99bb-c754e8a804c6`（`~/.config/magpie/magpie-pelican-bench/runs/`）。
-- **倍率与实际扣费核对（2026-12-18，真机上游实测 + `/api/user/agent/balance` 前后对照，每条 1 次）**：
-  同一份随机长 prompt（约 3.6 KB，无缓存）分别发三条 raw 行，扣费（giftPoints.usedPoints 增量）：
-  `deepseek-v4-flash`（标 0.3x，input 2247 / cached 12032 / output 2）→ **1.25 分**；
-  `deepseek-v4-pro`（标 1x，input 2209 / cached 12032 / output 2）→ **1.23 分**；
-  `deepseek-v4.1-flash`（标 0.3x，input 2220 / cached 12032 / output 2）→ **1.24 分**。
-  短 prompt 各 2 次（input 6 / cached 12160 / output 1）三条都是 **0.12–0.13 分**；另一组长 prompt 里
-  117 未缓存 token 的三条对照是 0.21 / 0.20 分（`v4-pro` 与 `v4.1-flash`）。**结论：实际扣费按 token 计，
-  三条标称 0.3x / 1x 的倍率没有体现在扣费上（标 1x 的 `v4-pro` 与标 0.3x 的两条同价）；保留标签最低（0.3x）
-  的 canonical 行 `deepseek-v4.1-flash-1214` 公开，另两条隐藏。**
+- **DeepSeek 行去重**：Comate 上游写着 `Deepseek V4 Flash`、`Deepseek V4 Pro`、`Deepseek V4.1 Flash` 的目录行
+  对应同一个真实底模，倍率却标 0.3x / 1x；上游按 token 计费，倍率标签不反映在扣费上（标 1x 的
+  `deepseek-v4-pro` 与标 0.3x 的 `deepseek-v4.1-flash` 同价）。只保留倍率标签最低（0.3x）的 canonical 行
+  `deepseek-v4.1-flash`（支持看图与思考档），公开 id/显示名映射为 `deepseek-v4.1-flash-1214` /
+  `DeepSeek V4.1 Flash 1214`；`/v1/models`、响应 `model` 回显、usage `served` 同步对齐。`DROPPED_MODELS`
+  把另外两个模型（`deepseek-v4-flash`、`deepseek-v4-pro`）从公开列表移除（不再解析）。上游换部署（hash 变）时，
+  `VERIFIED_MODELS` 覆盖自动失效，回到上游名，需要重跑指纹。
 - **上下文**：上游 `maxContextWindow` 单位是 K token（×1000）。`>= 1,000,000` 的模型统一写
   `limit.context = 1,000,000`（UI 显示 `1M`）且不写上下文 tag；不足 1M 的保留真实值并写
-  `Math.round(context / 1000) + "K"` tag（如 `200K`、`256K`、`512K`），与已有 tag 合并为 `K值 · 原tag`，
+  `Math.round(context / 1000) + "K"` tag（如 `200K`、`256K`、`512K`），与原有 tag 合并为 `K值 · 原tag`，
   总长 ≤16 个 UTF-16 单元，按码点截断不拆代理对。输出上限上游未声明，**不写 `limit.output`**。
-- **思考档**：这份快照里只有 `deepseek-v4.1-flash-1214`、`glm-5.3`、`glm-5.3-flash` 带 `effortConfig.levels`
-  （`low` / `high` / `max`，默认 `max`）并生成 `variants`；其余模型 `reasoning: true` 但没有档位。
-  `switchable` 为真时才发 `thinkingEnabled`，有 levels 时才发 `effort`。
+- **思考档**：内置静态目录中只有 `deepseek-v4.1-flash-1214`、`glm-5.3`、`glm-5.3-flash` 带
+  `effortConfig.levels`（`low` / `high` / `max`，默认 `max`）并生成 `variants`；其余模型 `reasoning: true`
+  但没有档位。`switchable` 为真时才发 `thinkingEnabled`，有 levels 时才发 `effort`。
 - **公开 id 与 `api.id`**：上游 `modelId` 带部署后缀（如 `_<hash>`），只用于 `api.id` / `apiId` 与发给上游的
-  `modelKey`；公开 id 默认由 `displayName` 做 slug（小写、空格转 `-`）生成，指纹已核对的行由
+  `modelKey`；公开 id 默认由 `displayName` 做 slug（小写、空格转 `-`）生成，经指纹核对的条目由
   `VERIFIED_MODELS` 覆盖，重复时回退去后缀 `rawBase`，再冲突加 `-2`。请求可用公开 id、raw id 或去后缀
-  rawBase 查找；响应 `model` 永远是公开 id。
+  rawBase 查找；响应 `model` 恒为公开 id。
 - 目录里 `requestType === "COMATE_DEFAULT_MODE"` 的 `auto` 与禁用 / 不可用条目被 `filterUsable` 过滤，
-  过滤为空才回退原表；`free` 固定 `false`，倍率来自上游 `ratio`，不从倍率反推免费；`cost` 全 0。
+  过滤为空才回退未过滤列表；`free` 固定 `false`，倍率来自上游 `ratio`，不从倍率反推免费；`cost` 全 0。
 
 ## 登录与续期
 
@@ -117,10 +107,11 @@ single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs
   数据），直接显示百度账号登录页
   （`https://login.bce.baidu.com/?redirect=https%3A%2F%2Fcomate.baidu.com%2Fzh%2Fuser`，不带 `from=oa_dumate`，
   页面没有百度搭子品牌，也不会跳到搭子站点）；一次扫码/登录由这个页面自己同时写好 `.baidu.com` 的 `BDUSS` 与
-  `.bce.baidu.com` 的 `bce-sessionid` / `bce-user-info`，然后回跳 `comate.baidu.com/zh/user`。插件等这两套 Cookie
-  都出现后用 `GET /api/user` 换出 License 并校验，把 License + 全部 Cookie 一起存进账号，然后**自动关闭窗口**。
-  一次登录即同时具备聊天、积分卡片、搭子每日积分与风控心跳。
-- 只保留这一个登录入口（粘贴 License、粘贴网页 Cookie、官网设备授权三个按钮已按 Zey 要求移除）。
+  `.bce.baidu.com` 的 `bce-sessionid` / `bce-login-accountid` / `bce-user-info`，然后回跳 `comate.baidu.com/zh/user`。
+  插件等这两套 Cookie 都出现后用 `GET /api/user` 换出 License 并校验，把 License + 全部 Cookie 一起存进账号，
+  然后**自动关闭窗口**。一次登录即同时具备聊天、积分卡片、搭子每日积分与风控心跳。
+- 界面只提供浏览器一键登录入口，不提供粘贴 License、粘贴网页 Cookie、官网设备授权按钮；设备授权三步流程
+  保留导出（见 `src/auth.mjs`）。
 - **续期**：Comate 没有 refresh 端点；License 被重置、吊销或 Cookie 过期时，上游返回 401 / FORBIDDEN，
   插件标记账号登录失效并提示重新登录。登录态由 magpie 账号槽保管，仓库、日志与测试不保存明文凭据；
   账号显示名只用上游返回的显示名或 `"Comate"`，`uid` 是 License 的 SHA-256 前缀，不暴露 License。
@@ -132,8 +123,8 @@ single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs
   `seatPointsNextUpdate` 的北京时间），另给 `balance` 余额与 `plan`（`Comate · 席位 N 分/月`）。
   成功缓存 60 秒、失败缓存 5 秒；过期成功值先返回再后台单飞刷新。没有 Cookie（License-only）时卡片不请求
   上游、也不显示报错（空窗口）；Cookie 失效标 `signIn: "expired"`。
-- **搭子每日积分（checkin 流水线）**：移植自组织内 `magpie-dumate-plus`，复用同一份百度 Cookie，按序执行
-  **新号福利 → 双端签到 → 零成本任务 → 抽奖 → 补抽**；单步失败不阻断后续步骤，全部走完才算该号当天完成；
+- **搭子每日积分（checkin 流水线）**：移植自 `magpie-dumate-plus`，复用同一份百度 Cookie，按序执行
+  **新号福利 → 双端签到 → 零成本任务 → 抽奖 → 补抽**；单步失败不阻断后续步骤，全部走完才标记该号完成；
   任务只做零成本项，不消耗积分；遇到验证码如实报 `captcha`，不代解。`auto_tasks` 与 `auto_draw` 控制任务与
   抽奖是否顺手执行。
 - **浏览器一键登录后自动可签到**：登录同时存入 License 与百度 Cookie（含 `bce-sessionid`）；只贴 License 的账号
@@ -145,20 +136,20 @@ single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs
 ## 插件选项
 
 6 个布尔选项在 `package.json` 的 `magpie.providers.comate.options` 与 `auth.options` 同时声明，按使用点
-实时读 `ctx.magpie.option("comate", key)`；切换开关后刷新模型列表即生效，不重跑插件工厂。
+读取 `ctx.magpie.option("comate", key)`；切换开关后刷新模型列表即生效，不重跑插件工厂。
 
 | 选项 | 作用 | 默认 |
 |---|---|---|
 | `session_reuse` | 同一对话的后续轮次复用 Comate 会话，只发送新增消息与工具结果，省上游上下文 | 开（`true`） |
 | `mcp_tool_mode` | 把客户端工具暴露为一个虚拟 MCP 服务器（实验；关闭时用 XML 文本约定） | 关（`false`） |
 | `auto_tasks` | 领搭子每日积分时顺手完成零成本任务并领奖（不消耗积分） | 开（`true`） |
-| `auto_draw` | 领搭子每日积分时顺手抽掉当日可用的免费抽奖次数 | 开（`true`） |
+| `auto_draw` | 领搭子每日积分时顺手抽掉可用的免费抽奖次数 | 开（`true`） |
 | `risk_beacon` | 按官方客户端节奏发送 banti/sofire 风控心跳，保持设备指纹活跃 | 开（`true`） |
 | `device_mode` | 关闭：每账号独立虚拟设备指纹；开启：`machine` 模式，与本机官方客户端同设备 | 关（`false`） |
 
 ## 安装与测试
 
-在插件根目录或命令行安装（私有仓库；本机 git 需具备对应 GitHub 授权，例如先 `gh auth login`）：
+在插件根目录或命令行安装（私有仓库；安装环境需具备对应 GitHub 授权，例如先 `gh auth login`）：
 
 ```bash
 magpie plugin add github:magpie-provider-Zey/magpie-comate
@@ -167,7 +158,7 @@ magpie plugin add github:magpie-provider-Zey/magpie-comate
 包名 `magpie-comate`；provider id `comate`；模型前缀 `comate/<公开模型 id>`。装好后在供应商列表选择
 **文心快码 Comate**，点「浏览器一键登录（推荐，自动带 Cookie 与积分）」即可。
 
-本地验证（在插件根目录运行）：
+验证命令（在插件根目录运行）：
 
 ```bash
 npm test                 # node --test（离线测试）
@@ -179,15 +170,13 @@ node scripts/check-ua.mjs .
 node scripts/privacy-scan.mjs
 ```
 
-> 2026-12-18 实跑状态：`node --test` 104/104 通过（离线 mock）；`check.mjs`、`doctor.mjs`、
-> `probe-live.mjs`（dry-run）、`check-error-codes.mjs`、`check-ua.mjs`、`privacy-scan.mjs` 均 exit 0。
-> 已装入本机 magpie 并由 Zey 登录；3426 `/v1/models` 列出 16 个 `comate/*` 模型（18 条上游行去掉 2 条重复），
-> 非流式与流式聊天 200、回显与 `usage.jsonl` 的 `served` 对齐；DeepSeek 已按指纹保留最便宜的 `1214` 一条。
+> 参考：[docs/protocol.md](docs/protocol.md)（协议事实、端点、execute body、SSE 帧、超时、冷却、积分与 checkin）·
+> [docs/parity.md](docs/parity.md)（社区实现与重做标准的对照与未做项）· [CHANGELOG.md](CHANGELOG.md)
 
 ## 目录结构
 
 ```text
-index.mjs                  插件钩子装配（config / auth / provider；工具模式与会话开关实时读）
+index.mjs                  插件钩子装配（config / auth / provider；工具模式与会话开关按使用点读取）
 src/constants.mjs          主机、BASE、CLIENT 身份、UA、超时、TTL、冷却、图标等固定字面量
 src/errors.mjs             12 个冻结错误码、classifyUpstream、中文 hint、错误体与流式错误帧
 src/models.mjs             模型目录字段解析、公开 id、1M 归一 / K tag、effort、STATIC_MODELS_RAW
@@ -195,7 +184,7 @@ src/catalog.mjs            按账号目录缓存（TTL / last-good / 上限 / si
 src/comate.mjs             Comate HTTP 客户端：鉴权头、校验、目录、会话/任务、上传、execute SSE、超时
 src/auth.mjs               浏览器一键登录（含百度登录页直开）、Cookie 换 License、License 校验、账号成功对象与脱敏身份（设备授权三步保留导出，不在登录 UI 暴露）
 src/usage.mjs              积分卡片：/api/user/agent/balance 四桶归一 + 缓存 / 后台刷新
-src/options.mjs            6 个插件选项声明与默认值、使用点实时读取
+src/options.mjs            6 个插件选项声明与默认值、使用点读取
 src/sessions.mjs           Comate 会话复用：消息链哈希、增量构建、claim-on-use 内存存储
 src/translate.mjs          OpenAI ⇄ Comate 协议翻译：systemReminder、transcript、工具桥、原生调用收集
 src/toolcalls.mjs          流式 XML / DSML / DeepSeek 特殊 token 工具调用提取（改编自 httpdone/magpie-comate）
@@ -206,41 +195,35 @@ src/cooldown.mjs           账号级冷却（429 / 402 / 403 风控指数退避�
 src/pacing.mjs             账号 / 全局并发与起始间隔节流
 src/dumate/                从 magpie-dumate-plus 移植的搭子每日积分流水线（checkin / routine / tasks /
                            newuser-benefit / device / token / console-api / cookie / credential / risk 等；
-                           风控心跳已接入 index.mjs）
+                           风控心跳由 index.mjs 调用）
 vendor/device_info.node    百度官方设备指纹 addon（原样携带，版权归百度，非 MIT）
 vendor/banti/*.js          百度官方 banti SDK 原件（风控心跳用，原样携带，非 MIT；SHA-256 见 vendor/SHA256SUMS.txt）
 scripts/                   check-error-codes.mjs / check-ua.mjs / privacy-scan.mjs / check.mjs / doctor.mjs / probe-live.mjs
 docs/protocol.md           协议事实、端点、execute body、SSE 帧、超时、冷却、积分与 checkin
 docs/parity.md             本插件 vs 两个社区实现 vs 16 插件重做标准的对照与未做项
 assets/icon.svg            README 与插件图标（与 package.json 的 magpie.icon 同源）
-tests/                     离线测试（tests/unit、tests/contract；104 个用例）
+tests/                     离线测试（tests/unit、tests/contract）
 ```
 
 ## 已知限制
 
-- **未移植**：自动复用本机 Comate / 搭子桌面端凭据与 Cookie 刷新钩子。
-- **已验收（真机，2026-12-18）**：浏览器一键登录窗口落在 `login.bce.baidu.com` 百度账号登录页（无搭子品牌），
-  扫码约 18 秒后写入 61 个 Cookie（含 `BDUSS`、`bce-sessionid`、`bce-login-accountid`、`bce-user-info`）并自动
-  关窗；`GET /api/dumate/user/info` 用新 Cookie 返回 200 / code 0。
-- **未验收 / 限制**：真实搭子签到 / 任务 / 抽奖 / 风控心跳未真机跑过；其余 15 个模型未跑指纹。
-  离线测试与体检脚本 2026-12-18 实跑全过（`node --test` 104/104、`check`、`doctor`、`probe` dry-run）。
-- **搭子侧依赖控制台 Cookie**：粘贴网页 Cookie 路已移除；每日搭子积分 / 心跳依赖登录页写入的
-  `bce-*` Cookie；登录后最多等 25 秒控制台 Cookie，拿不到时仍会完成 Comate 登录。
-- **积分卡片提示**：只有 License 没有 Cookie 的旧账号积分卡片为空、不报错，每日签到的 `checkin` 返回 `ineligible`
+- **桌面端凭据复用**：不支持自动复用本机 Comate / 搭子桌面端凭据与 Cookie 刷新钩子。
+- **搭子侧依赖控制台 Cookie**：界面不提供粘贴网页 Cookie 的登录路径；每日搭子积分 / 心跳依赖登录页写入的
+  `bce-*` Cookie；登录后最多等 25 秒控制台 Cookie，拿不到时也能完成 Comate 登录。
+- **积分卡片提示**：只有 License、没有 Cookie 的账号积分卡片为空且不报错，每日签到的 `checkin` 返回 `ineligible`
   并提示重新用「浏览器一键登录」。
 - **上下文与输出**：上下文只来自上游 `maxContextWindow`（K token）；`>=1M` 归一 1,000,000，`<1M` 保留真实值
   并带 K tag。输出上限上游未声明，不写 `limit.output`；`execute` 也不接受 `temperature` / `top_p` /
   `max_tokens`，插件不发送。
 - **模型 id**：上游 `modelId` 带部署后缀，公开 id 由 `displayName` 生成（slug），两者不同；`api.id` 与
-  `modelKey` 保留 raw。slug 碰撞时回退去后缀 `rawBase` 或 `-2`。静态兜底是 2026-12-18 的 16 个公开模型
-  （18 条上游行去重），
-  线上目录登录后优先；目录接口失败会回退快照或 last-good 旧表。
+  `modelKey` 保留 raw。slug 碰撞时回退去后缀 `rawBase` 或 `-2`。静态兜底为 `src/models.mjs` 内置目录；
+  登录后以账号目录为准，目录接口失败会回退静态目录或 last-good 缓存。
 - **会话与工具**：会话复用只在进程内存（30 分钟 TTL、最多 200 条），不跨进程持久化；复用的服务端任务失效且
-  尚未产出时回退为新建会话并全量发送；不做 `rollbackMessageId` / 服务端压缩。默认 XML 文本工具约定，
-  `mcp_tool_mode` 虚拟 MCP 服务器为实验能力，未真机验证。
-- **图片**：只处理本轮最后一条 user 消息里的 `data:` 图片（png / jpeg / gif / webp），上传后作为 IMAGE
+  未产生输出时回退为新建会话并全量发送；不做 `rollbackMessageId` / 服务端压缩。默认 XML 文本工具约定，
+  `mcp_tool_mode` 虚拟 MCP 服务器为实验能力。
+- **图片**：只处理请求消息链中最后一条 user 消息里的 `data:` 图片（png / jpeg / gif / webp），上传后作为 IMAGE
   上下文；上传失败静默丢弃该图；不下载远程图片 URL。
-- **积分与签到**：推荐用「浏览器一键登录（推荐，自动带 Cookie 与积分）」；粘贴 License 的账号 `checkin`
+- **积分与签到**：使用「浏览器一键登录（推荐，自动带 Cookie 与积分）」；只粘贴 License 的账号 `checkin`
   返回 `ineligible` 且 `usage` 返回空窗口（不报错、不发请求）。搭子任务 / 抽奖受账号资格与上游状态影响；
   遇到人机验证码只报告 `captcha`，不代解。
   `device_mode` 默认关闭（每账号独立虚拟设备），开启后使用本机设备链与 `vendor/device_info.node`。
