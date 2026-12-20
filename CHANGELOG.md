@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 — 未发布（2026-12-21 额度路由修正）
+
+- **零积分账号不再冒充满额参与路由**：`formatUsage` 在总积分为 0 时把窗口 `used` 从 0 改为 100，卡片仍显示「0 积分」，宿主按已用尽排在最后。
+- **DuMate 主池 amount 改为已用积分**：`src/dumate/usage.mjs` 此前把 `remaining` 写进 `amount`，与宿主「amount=已用量」口径相反；现改为 `amount: used`，并新增 `tests/unit/dumate-usage.test.mjs`。
+
 ## 0.1.1 — 未发布（2026-12-18 迭代）
 
 - **登录页直开（傻瓜式）**：浏览器一键登录直接打开百度账号登录页

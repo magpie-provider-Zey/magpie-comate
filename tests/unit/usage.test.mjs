@@ -50,12 +50,12 @@ test("formatUsage 汇总 4 个桶，used 是有限百分比，limit/amount/reset
   assert.equal(toIsoFromBeijing(null), "")
 })
 
-test("formatUsage 无积分时返回 0 积分窗口", () => {
+test("formatUsage 无积分时返回 0 积分窗口，used=100 表示已耗尽", () => {
   const usage = formatUsage({}, { user: "空账号" })
   assert.equal(usage.plan, "Comate")
   assert.equal(usage.balance, "0.00 积分")
   assert.equal(usage.signIn, "kept")
-  assert.deepEqual(usage.windows, [{ name: "积分", used: 0, display: "0 积分", unit: "积分" }])
+  assert.deepEqual(usage.windows, [{ name: "积分", used: 100, display: "0 积分", unit: "积分" }])
 })
 
 test("无 cookie（仅 License）时 read 不报错：无 error、windows 为空、不发 fetch", async () => {

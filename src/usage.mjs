@@ -57,7 +57,8 @@ export function formatUsage(balance, { user = "Comate" } = {}) {
     if (reset) win.resetsAt = reset
     windows.push(win)
   } else {
-    windows.push({ name: "积分", used: 0, display: "0 积分", unit: "积分" })
+    // 没有剩余额度：used=100 才表示「已用完」，used=0 会被宿主当成满额参与路由。
+    windows.push({ name: "积分", used: 100, display: "0 积分", unit: "积分" })
   }
   const seatTotal = packs[0].total
   const planBits = ["Comate"]

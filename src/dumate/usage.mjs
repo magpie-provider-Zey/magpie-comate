@@ -137,7 +137,7 @@ export function computeUsage(result, creds = {}) {
     used: usedPct,
     display: `已用 ${fmtPoints(used)} / ${fmtPoints(total)} 积分`,
     unit: "积分",
-    ...(total > 0 ? { amount: remaining, limit: total } : {}),
+    ...(total > 0 ? { amount: used, limit: total } : {}),
     ...(earliest ? { runsOutAt: earliest.iso, runsOut: earliest.runsOut } : {}),
   })
 
