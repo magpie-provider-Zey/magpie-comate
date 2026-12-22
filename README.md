@@ -122,11 +122,11 @@ single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs
   `giftPoints` / `standalonePackPoints` 四桶成一个「积分」窗口（used / limit / 百分比 / 重置时间来自
   `seatPointsNextUpdate` 的北京时间），另给 `balance` 余额与 `plan`（`Comate · 席位 N 分/月`）。
   成功缓存 60 秒、失败缓存 5 秒；过期成功值先返回再后台单飞刷新。没有 Cookie（License-only）时卡片不请求
-  上游、也不显示报错（空窗口）；Cookie 失效标 `signIn: "expired"`。
+  上游、也不显示报错（空窗口）；Cookie 失效标 `signIn: "expired"`。读成功时不下发 `signIn`，宿主按成功口径清除旧的失效标记。
 - **搭子每日积分（checkin 流水线）**：移植自 `magpie-dumate-plus`，复用同一份百度 Cookie，按序执行
   **新号福利 → 双端签到 → 零成本任务 → 抽奖 → 补抽**；单步失败不阻断后续步骤，全部走完才标记该号完成；
   任务只做零成本项，不消耗积分；遇到验证码如实报 `captcha`，不代解。`auto_tasks` 与 `auto_draw` 控制任务与
-  抽奖是否顺手执行。
+  抽奖是否顺手执行。console 端领到积分时，网页端会话过期只影响网页端签到，不会被当成整号登录失效。
 - **浏览器一键登录后自动可签到**：登录同时存入 License 与百度 Cookie（含 `bce-sessionid`）；只贴 License 的账号
   `auth.checkin` 不发任何请求，直接返回 `outcome: "ineligible", credit: 0` 并提示重新用浏览器一键登录。设备指纹
   默认按账号生成独立虚拟设备；`device_mode` 打开才用本机官方客户端同设备链。

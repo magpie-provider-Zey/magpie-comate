@@ -171,7 +171,10 @@ export function createRoutine(deps) {
     if (allDone && ["claimed", "done", "inactive"].includes(side.outcome)) {
       checkin.until = nextBeijingMidnightISO(at)
     }
-    if (side.anyExpired) checkin.signIn = "expired"
+    // 一端成功就说明账号主流程仍可用：console 端（bce-sessionid）已领到积分时，网页端会话
+    // 过期不代表整号登录失效。此时不给 signIn=expired，避免宿主把账号标成需重新登录并摘出路由。
+    const checkinWorked = ["claimed", "done", "inactive"].includes(side.outcome)
+    if (side.anyExpired && !checkinWorked) checkin.signIn = "expired"
 
     return { steps, allDone, message: cardText(message), checkin }
   }

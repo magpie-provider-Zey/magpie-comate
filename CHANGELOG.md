@@ -2,6 +2,11 @@
 
 ## 0.1.2 — 未发布（2026-12-21 额度路由修正）
 
+- **签到误报整号登录失效**：console 端已领到积分、仅 web 端（`dumate.baidu.com` 或备用 `www.dumate.cn`）报过期时，`routine` 不再写 `checkin.signIn = "expired"`，宿主不会把账号标成需重新登录；只有双端都没领到且报过期才下发 `expired`。
+- **备用 web host 先看 Cookie 域**：Cookie 域不覆盖 `www.dumate.cn` 时该 host 直接跳过，不再发一个必然 401「登录已经过期」的请求。
+- **额度读成功不再回 `signIn: "kept"`**：`usage` 成功、非登录类失败和无 Cookie 时都不带 `signIn` 字段，宿主在成功读额度时按成功口径清除旧的 lapsed 标记。
+- **新增测试**：`tests/unit/checkin-signin.test.mjs` 覆盖单侧过期不升级、双端过期才升级、备用 host 跳过。
+
 - **零积分账号不再冒充满额参与路由**：`formatUsage` 在总积分为 0 时把窗口 `used` 从 0 改为 100，卡片仍显示「0 积分」，宿主按已用尽排在最后。
 - **DuMate 主池 amount 改为已用积分**：`src/dumate/usage.mjs` 此前把 `remaining` 写进 `amount`，与宿主「amount=已用量」口径相反；现改为 `amount: used`，并新增 `tests/unit/dumate-usage.test.mjs`。
 

@@ -260,10 +260,20 @@ function webTransport(fetchImpl, base, creds) {
   }
 }
 
-/** web 两 host 等价：首个 GET 成功的 host 上完成领取；网络失败才换下一个（幂等，不会双发）。 */
+/** web 两 host 等价：首个 GET 成功的 host 上完成领取；网络失败才换下一个（幂等，不会双发）。
+ *  换 host 前先确认该 host 能收到 Cookie（cookie 域不匹配的备用 host 只会 401「登录已经过期」，
+ *  那不是账号失效，只是没带 Cookie）。 */
 async function runWebSide(fetchImpl, creds, atMs) {
   let last = null
+  let tried = false
+  const hasCookies = (host) => {
+    if (Array.isArray(creds?.cookies) && creds.cookies.length) return Boolean(cookieHeaderFor(creds.cookies, host))
+    return Boolean(creds?.cookieHeader)
+  }
   for (const base of WEB_BASES) {
+    const host = new URL(base).host
+    if (!hasCookies(host)) continue
+    tried = true
     try {
       return await runSide(webTransport(fetchImpl, base, creds), atMs)
     } catch (e) {
@@ -271,6 +281,7 @@ async function runWebSide(fetchImpl, creds, atMs) {
       if (e?.signIn === "expired" || e?.captcha === true) return sideError(e)
     }
   }
+  if (!tried) return sideError(new Error("web 端 Cookie 不匹配任何签到 host"))
   return sideError(last ?? new Error("web 端不可达"))
 }
 

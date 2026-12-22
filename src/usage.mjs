@@ -68,7 +68,6 @@ export function formatUsage(balance, { user = "Comate" } = {}) {
     user: String(user || "Comate"),
     windows,
     balance: `${available.toFixed(2)} 积分`,
-    signIn: "kept",
   }
 }
 
@@ -133,7 +132,7 @@ export function createUsageReader({
         const secrets = [cookieHeader]
         const value = {
           error: redactText(err?.message || "积分查询失败", secrets).slice(0, 200),
-          signIn: expired ? "expired" : "kept",
+          ...(expired ? { signIn: "expired" } : {}),
           windows: [],
         }
         if (!expired) remember(key, value, false)
@@ -153,7 +152,6 @@ export function createUsageReader({
       // License-only login (no Baidu Cookie): no error banner — the points card stays empty.
       return {
         user: String(auth?.accountId || auth?.name || "Comate"),
-        signIn: "kept",
         windows: [],
       }
     }

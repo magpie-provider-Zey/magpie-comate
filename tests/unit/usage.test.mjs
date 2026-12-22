@@ -32,7 +32,7 @@ test("formatUsage 汇总 4 个桶，used 是有限百分比，limit/amount/reset
   assert.equal(usage.user, "测试用户")
   assert.equal(usage.plan, "Comate · 席位 1,000 分/月")
   assert.equal(usage.balance, "1650.00 积分")
-  assert.equal(usage.signIn, "kept")
+  assert.equal("signIn" in usage, false)
   assert.equal(usage.windows.length, 1)
   const win = usage.windows[0]
   assert.equal(win.name, "积分")
@@ -54,7 +54,7 @@ test("formatUsage 无积分时返回 0 积分窗口，used=100 表示已耗尽",
   const usage = formatUsage({}, { user: "空账号" })
   assert.equal(usage.plan, "Comate")
   assert.equal(usage.balance, "0.00 积分")
-  assert.equal(usage.signIn, "kept")
+  assert.equal("signIn" in usage, false)
   assert.deepEqual(usage.windows, [{ name: "积分", used: 100, display: "0 积分", unit: "积分" }])
 })
 
@@ -69,7 +69,7 @@ test("无 cookie（仅 License）时 read 不报错：无 error、windows 为空
   const value = await reader.read({ key: LICENSE, accountId: "alice" })
   assert.equal(value.user, "alice")
   assert.equal("error" in value, false)
-  assert.equal(value.signIn, "kept")
+  assert.equal("signIn" in value, false)
   assert.deepEqual(value.windows, [])
   assert.equal(calls, 0)
 })
@@ -122,7 +122,7 @@ test("失败（非 expired）缓存 5s，过期后重试", async () => {
   const auth = cookieAuth()
   const first = await reader.read(auth)
   assert.equal(calls, 1)
-  assert.equal(first.signIn, "kept")
+  assert.equal("signIn" in first, false)
   assert.deepEqual(first.windows, [])
   assert.match(first.error, /HTTP 500/u)
 
@@ -134,7 +134,7 @@ test("失败（非 expired）缓存 5s，过期后重试", async () => {
   clock += 2
   const third = await reader.read(auth)
   assert.equal(calls, 2)
-  assert.equal(third.signIn, "kept")
+  assert.equal("signIn" in third, false)
 })
 
 test("expired 返回 signIn expired 且不缓存", async () => {

@@ -302,7 +302,7 @@ agentVersion = 12
   `Cookie: <cookieHeader>`、`Referer: https://comate.baidu.com/zh/user`、Chrome `User-Agent`、
   `redirect: "manual"`。
 - 401 / 403 / 3xx / `status === "FORBIDDEN"` / `code === 401` → `signIn: "expired"`；
-  其它失败保留 `signIn: "kept"` 并返回 `{ error, windows: [] }`。
+  其它失败返回 `{ error, windows: [] }`，不带 `signIn` 字段（登录态交给宿主原样保持）。
 - 响应 `data` 四桶：`seatPoints`（席位积分）、`addonPoints`（增购积分）、`giftPoints`（赠送积分）、
   `standalonePackPoints`（独立积分包）；每桶 `totalPoints` / `usedPoints` / `availablePoints`
   （缺 available 时用 `total - used`）。
@@ -313,7 +313,7 @@ agentVersion = 12
     `unit: "积分"`、`display: "<used> / <total>"`；`seatPointsNextUpdate`（北京时间
     `YYYY-MM-DD HH:mm:ss`）解析成功写 `resetsAt` ISO）；总量为 0 时给
     `{ name: "积分", used: 0, display: "0 积分", unit: "积分" }`；
-  - `balance`: `"<available> 积分"`；`signIn: "kept"`。
+  - `balance`: `"<available> 积分"`；不带 `signIn` 字段（读成功即让宿主按成功口径处理）。
 - 缓存：成功 60 秒（`USAGE_TTL_MS`），失败 5 秒（`USAGE_FAIL_TTL_MS`）；最多 16 个账号键；
   同账号 single-flight；过期成功值先立即返回并后台单飞刷新（stale-while-revalidate）；
   过期登录失败不写缓存并返回 `signIn: "expired"`。无 Cookie（License-only）时不发请求，直接返回
@@ -326,7 +326,7 @@ agentVersion = 12
 
 1. **新号福利** `claimIfEligible`（附加 bonus，失败静默，每 uid 终身 ≤1 次）；
 2. **双端签到** `createCheckinSides`：console 端（`bce-sessionid` cookie）与 web 端（`BDUSS` cookie，
-   `dumate.baidu.com` / `www.dumate.cn` 两个 host 等价且只领一次）；`POST /api/dumate/points/loginBonus`
+   `dumate.baidu.com` / `www.dumate.cn` 两个 host 等价且只领一次；Cookie 域不覆盖的 host 直接跳过）；`POST /api/dumate/points/loginBonus`
    幂等恒成功，积分取前后 `loginBonusInfo.totalPoints` 增量，不读 POST 的布尔返回值；
 3. **零成本任务**（`auto_tasks` 默认开）：只对当前账号有资格且未完成的任务执行，不消耗积分；
 4. **抽奖**（`auto_draw` 默认开）：`draw/status` 剩余免费次数抽完；
@@ -340,6 +340,8 @@ agentVersion = 12
 - 需要百度 Cookie：**License-only 登录的 `checkin` 不发请求，直接返回 `outcome: "ineligible", credit: 0`**
   （提示重新用「浏览器一键登录（推荐，自动带 Cookie 与积分）」登录）。
 - 验证码形态（HTML / 非 JSON / 特定文案）返回 `captcha`，插件不自动解。
+- **签到失败不等于登录失效**：只有双端都没领到（outcome 不是 claimed / done / inactive）且有一端报过期时，
+  `checkin.signIn` 才写 `"expired"`；console 端已领到积分、仅 web 端会话过期时不下发 `signIn`，避免宿主把整号标记为需重新登录。
 - **风控心跳**（`risk_beacon` 默认开）：每次签到流水线成功路径 fire-and-forget 调
   `riskProvider.beacon("all", creds)`；官方 banti SDK 原件（`vendor/banti/banti_500d9b9f70.js`、
   `banti_5509821d85.js`，SHA-256 见 `vendor/SHA256SUMS.txt`）在 Node vm + shim 里加载，另发 ztbox 心跳；
