@@ -6,7 +6,7 @@
 // delta (sessions.mjs). Tool calls come back as our XML blocks or native Comate calls.
 
 import { thinkingFor as thinkingForModel } from "./models.mjs"
-import { createToolCallSplitter, resolveToolName } from "./toolcalls.mjs"
+import { coerceArgs, createToolCallSplitter, resolveToolName } from "./toolcalls.mjs"
 
 export { resolveToolName } from "./toolcalls.mjs"
 export { droppedNote } from "./toolcalls.mjs"
@@ -129,10 +129,10 @@ export function mapNativeCall(n, tools) {
   const p = n.params ?? {}
   if (n.name === "use_mcp_tool" && typeof p.tool_name === "string") {
     const tool = tools.find((t) => t.name === p.tool_name) ?? matchClientTool(p.tool_name, tools)
-    return tool ? { tool, args: parseArgs(p.arguments) } : undefined
+    return tool ? { tool, args: coerceArgs(parseArgs(p.arguments), tool.parameters) } : undefined
   }
   const tool = matchClientTool(n.name, tools)
-  return tool ? { tool, args: p } : undefined
+  return tool ? { tool, args: coerceArgs(p, tool.parameters) } : undefined
 }
 
 export function buildSystemReminder(messages, tools, toolChoice, toolMode = "xml") {

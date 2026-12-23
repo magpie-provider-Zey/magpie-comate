@@ -2,6 +2,8 @@
 
 ## 0.1.2 — 未发布（2026-12-21 额度路由修正）
 
+- **工具参数按 schema 纠偏（issue #1）**：`src/toolcalls.mjs` 新增 `coerceArgs` / `coerceValue` / `matchesSchemaType`；`createToolCallSplitter` 的 `finish()` 统一把模型写成字符串的非字符串参数（如数组 `"[\"shell\"]"`、整数 `"15000"`、布尔 `"true"`、对象 `"{\"a\":1}"`）按工具 `parameters` 还原，覆盖 `<arguments>`、`<parameter>`、纯 JSON、包装器、DeepSeek token、```json 围栏全部解析路径；`src/translate.mjs` 的 `mapNativeCall`（`use_mcp_tool` 与直接命中）同样纠偏。只在解析结果满足声明的类型时替换，string 字段、坏 JSON、无 `type` schema、未知工具与额外字段保持原样，不增删 key、不补默认值。
+
 - **签到误报整号登录失效**：console 端已领到积分、仅 web 端（`dumate.baidu.com` 或备用 `www.dumate.cn`）报过期时，`routine` 不再写 `checkin.signIn = "expired"`，宿主不会把账号标成需重新登录；只有双端都没领到且报过期才下发 `expired`。
 - **备用 web host 先看 Cookie 域**：Cookie 域不覆盖 `www.dumate.cn` 时该 host 直接跳过，不再发一个必然 401「登录已经过期」的请求。
 - **额度读成功不再回 `signIn: "kept"`**：`usage` 成功、非登录类失败和无 Cookie 时都不带 `signIn` 字段，宿主在成功读额度时按成功口径清除旧的 lapsed 标记。

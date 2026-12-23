@@ -68,6 +68,74 @@ export function resolveToolName(name, tools) {
   return group ? one(tools.filter((t) => group.has(squash(t.name)))) : undefined
 }
 
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+// Models sometimes write a non-string argument as a JSON string ("15000", "[\"shell\"]").
+// Repair it only when the declared schema expects another type and the parsed value fits;
+// a string field, a missing type list, or unparseable text is left exactly as written.
+const MAX_COERCE_DEPTH = 8
+
+/** Whether a value satisfies one JSON Schema type name. */
+export function matchesSchemaType(value, type) {
+  switch (type) {
+    case 'array':
+      return Array.isArray(value)
+    case 'object':
+      return isPlainObject(value)
+    case 'integer':
+      // A string above 2^53-1 would silently round through JSON.parse: keep it as written.
+      return typeof value === 'number' && Number.isSafeInteger(value)
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value)
+    case 'boolean':
+      return typeof value === 'boolean'
+    case 'null':
+      return value === null
+    case 'string':
+      return typeof value === 'string'
+    default:
+      return false
+  }
+}
+
+/**
+ * Coerce one argument value toward its schema without adding, dropping or renaming keys.
+ * @returns {*} the original value, or a coerced copy
+ */
+export function coerceValue(value, schema, depth = 0) {
+  if (depth > MAX_COERCE_DEPTH || !isPlainObject(schema)) return value
+  let next = value
+  const rawTypes = Array.isArray(schema.type) ? schema.type : schema.type == null ? [] : [schema.type]
+  const types = rawTypes.filter((t) => typeof t === 'string')
+  if (typeof next === 'string' && types.length && !types.includes('string')) {
+    const r = tryJson(next.trim())
+    if (r.ok && types.some((t) => matchesSchemaType(r.value, t))) next = r.value
+  }
+  if (Array.isArray(next) && isPlainObject(schema.items)) {
+    return next.map((item) => coerceValue(item, schema.items, depth + 1))
+  }
+  if (isPlainObject(next) && isPlainObject(schema.properties)) {
+    const out = {}
+    for (const k of Object.keys(next)) {
+      const v = Object.prototype.hasOwnProperty.call(schema.properties, k)
+        ? coerceValue(next[k], schema.properties[k], depth + 1)
+        : next[k]
+      Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true })
+    }
+    return out
+  }
+  return next
+}
+
+/**
+ * Coerce a tool call's arguments object against the tool's parameters schema.
+ * Non-object arguments or a missing schema are returned unchanged.
+ */
+export function coerceArgs(args, schema) {
+  if (!isPlainObject(args) || !isPlainObject(schema)) return args
+  return coerceValue(args, schema)
+}
+
 const stripFence = (s) => s.trim().replace(/^```[\w-]*\s*/, '').replace(/\s*```$/, '').trim()
 
 function tryJson(s) {
@@ -289,7 +357,8 @@ export function createToolCallSplitter({ tools = [] } = {}) {
   function finish(parsed, out) {
     for (const c of parsed.calls) {
       const tool = resolveToolName(c.name, tools)
-      out.calls.push({ id: c.id || newId(), name: tool ? tool.name : c.name, arguments: JSON.stringify(c.args ?? {}) })
+      const args = coerceArgs(c.args ?? {}, tool?.parameters)
+      out.calls.push({ id: c.id || newId(), name: tool ? tool.name : c.name, arguments: JSON.stringify(args ?? {}) })
     }
   }
 

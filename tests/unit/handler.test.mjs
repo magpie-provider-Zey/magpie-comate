@@ -287,6 +287,65 @@ test("会话不跨账号、不跨模型共享", async () => {
   assert.ok(thirdExec.query.includes("继续"))
 })
 
+test("工具调用参数端到端纠偏：XML 调用里的字符串数组 / 整数按客户端 schema 还原", async () => {
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "mcp__phone__android_shell",
+        description: "Run shell on phone",
+        parameters: {
+          type: "object",
+          properties: { command: { type: "string" }, timeout_ms: { type: "integer" } },
+          required: ["command"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "mcp__shevery-mcp__load_tools",
+        description: "Load tool schemas",
+        parameters: {
+          type: "object",
+          properties: { tools: { type: "array", items: { type: "string" } } },
+          required: ["tools"],
+        },
+      },
+    },
+  ]
+  const events = [
+    {
+      content: {
+        type: "ANSWER",
+        detail: {
+          delta:
+            '<tool_call_call id="call_a" name="mcp__phone__android_shell"><arguments>{"command":"echo hi","timeout_ms":"15000"}</arguments></tool_call_call>' +
+            '<tool_call_call id="call_b" name="mcp__shevery-mcp__load_tools"><arguments>{"tools":"[\\"shell\\"]"}</arguments></tool_call_call>',
+        },
+      },
+    },
+  ]
+  const { handler } = setup({ executeEvents: events })
+  const res = await call(handler, {
+    model: PUBLIC_FLASH,
+    messages: [{ role: "user", content: "跑一下" }],
+    tools,
+    stream: false,
+  })
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.choices[0].finish_reason, "tool_calls")
+  const calls = body.choices[0].message.tool_calls
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].id, "call_a")
+  assert.equal(calls[0].function.name, "mcp__phone__android_shell")
+  assert.deepEqual(JSON.parse(calls[0].function.arguments), { command: "echo hi", timeout_ms: 15000 })
+  assert.equal(calls[1].id, "call_b")
+  assert.equal(calls[1].function.name, "mcp__shevery-mcp__load_tools")
+  assert.deepEqual(JSON.parse(calls[1].function.arguments), { tools: ["shell"] })
+})
+
 test("冷却：第一次 execute 429 后，第二次调用不进上游直接 429 且带 retry-after", async () => {
   let clock = 1_000_000
   const cooldown = createCooldownGate({ now: () => clock })

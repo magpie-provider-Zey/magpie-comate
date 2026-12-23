@@ -9,6 +9,7 @@ import {
   collectImages,
   createNativeCollector,
   imagePart,
+  mapNativeCall,
   maskImages,
   normalizeTools,
   textOf,
@@ -18,6 +19,26 @@ const TOOL = {
   name: "bash",
   description: "Run shell",
   parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
+}
+
+const LOAD_TOOLS = {
+  name: "mcp__shevery-mcp__load_tools",
+  description: "Load tool schemas",
+  parameters: {
+    type: "object",
+    properties: { tools: { type: "array", items: { type: "string" } } },
+    required: ["tools"],
+  },
+}
+
+const ANDROID_SHELL = {
+  name: "mcp__phone__android_shell",
+  description: "Run shell on phone",
+  parameters: {
+    type: "object",
+    properties: { command: { type: "string" }, timeout_ms: { type: "integer" } },
+    required: ["command"],
+  },
 }
 
 test("buildSystemReminder：XML 约定与 MCP 模式", () => {
@@ -168,4 +189,46 @@ test("createNativeCollector：累积字符串参数与对象参数", () => {
     { id: "call_2", name: "read", params: { path: "a.txt", limit: 5 } },
     { id: "call_3", name: "write", params: { file: "a.txt" } },
   ])
+})
+
+test("mapNativeCall：use_mcp_tool 与直接命中两路都按 schema 纠偏", () => {
+  const tools = [TOOL, LOAD_TOOLS, ANDROID_SHELL]
+
+  const viaMcp = mapNativeCall(
+    {
+      name: "use_mcp_tool",
+      params: {
+        server_name: "client_tools",
+        tool_name: "mcp__shevery-mcp__load_tools",
+        arguments: '{"tools":"[\\"shell\\"]"}',
+      },
+    },
+    tools,
+  )
+  assert.equal(viaMcp.tool.name, "mcp__shevery-mcp__load_tools")
+  assert.deepEqual(viaMcp.args, { tools: ["shell"] })
+
+  const viaMcpInt = mapNativeCall(
+    {
+      name: "use_mcp_tool",
+      params: { tool_name: "mcp__phone__android_shell", arguments: '{"command":"echo hi","timeout_ms":"15000"}' },
+    },
+    tools,
+  )
+  assert.deepEqual(viaMcpInt.args, { command: "echo hi", timeout_ms: 15000 })
+
+  const direct = mapNativeCall(
+    { name: "mcp__phone__android_shell", params: { command: "echo hi", timeout_ms: "15000" } },
+    tools,
+  )
+  assert.equal(direct.tool.name, "mcp__phone__android_shell")
+  assert.deepEqual(direct.args, { command: "echo hi", timeout_ms: 15000 })
+
+  const directStr = mapNativeCall({ name: "bash", params: { command: "123" } }, tools)
+  assert.deepEqual(directStr.args, { command: "123" })
+
+  // 工具名大小写 / 标点变体走 matchClientTool 后仍纠偏
+  const loose = mapNativeCall({ name: "mcp-phone-android-shell", params: { timeout_ms: "15000" } }, tools)
+  assert.equal(loose.tool.name, "mcp__phone__android_shell")
+  assert.deepEqual(loose.args, { timeout_ms: 15000 })
 })
