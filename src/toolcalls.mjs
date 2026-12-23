@@ -29,6 +29,7 @@ const DS_SEP = '<|tool_sep|>'
 const JUNK_RE = /<\/?user-input>|<\/(?:tool_result|calls|function_calls|tool_calls|invoke|tool_call_call|tool_call|function_call|arguments|parameters?)>/
 const JUNK = ['<user-input>', '</user-input>', ...['tool_result', 'calls', 'function_calls', 'tool_calls', 'invoke', 'tool_call_call', 'tool_call', 'function_call', 'arguments', 'parameters', 'parameter'].map((t) => `</${t}>`)]
 const OPENERS = [...WORD_TAGS.map((t) => `<${t}`), DS_CALLS_BEGIN, DS_CALL_BEGIN, DS_CALLS_END, DS_CALL_END, ...JUNK]
+const MAX_OPENER_LEN = Math.max(...OPENERS.map((o) => o.length), 3) // 3 covers the ``` fence
 const OPEN_RE = new RegExp(`<(${WORD_TAGS.join('|')})(?=[\\s>/])|<\\|tool_calls?_(?:begin|end)\\|>|${JUNK_RE.source}`)
 // DeepSeek V4 writes native tool calls as DSML: <｜DSML｜function_calls><｜DSML｜invoke name="x">
 // <｜DSML｜parameter name="k" string="true">v</｜DSML｜parameter>… (seen live, garbled, as "</｜｜DSML｜｜ calls>").
@@ -341,11 +342,13 @@ export function createToolCallSplitter({ tools = [] } = {}) {
     return best
   }
 
-  // Length of a tail that might still turn into an opener.
+  // Length of a tail that might still turn into an opener: the longest suffix that is a
+  // prefix of an OPENERS entry (or a ``` fence). Long attributes need no special case:
+  // a complete "<tool_call " is already an opener, and the rest of its tag is held while open.
   function holdTail(n) {
     const d = n.match(DSML_PARTIAL)
     if (d) return d[0].length
-    const from = Math.max(0, n.length - 24)
+    const from = Math.max(0, n.length - MAX_OPENER_LEN)
     for (let i = from; i < n.length; i++) {
       const t = n.slice(i)
       if (t[0] === '<' && OPENERS.some((o) => o.startsWith(t))) return n.length - i

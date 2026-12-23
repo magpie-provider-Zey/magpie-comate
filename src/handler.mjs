@@ -23,6 +23,7 @@ import {
   collectImages,
   maskImages,
   modelTakesImages,
+  normToolName,
 } from "./translate.mjs"
 import {
   chainHashes,
@@ -152,7 +153,11 @@ async function* runRounds({ client, session, first, tools, toolMode, modelKey, t
       if (mapped) {
         state.pendingNative[n.id] = { name: n.name, params: n.params ?? {} }
         yield { type: "tool_call", id: n.id, name: mapped.tool.name, arguments: JSON.stringify(mapped.args ?? {}) }
-      } else if (mcp && n.name === "skill" && (n.params?.name === MCP_SERVER || n.params?.skill === MCP_SERVER)) {
+      } else if (
+        mcp &&
+        normToolName(n.name) === "skill" &&
+        (normToolName(n.params?.name) === normToolName(MCP_SERVER) || normToolName(n.params?.skill) === normToolName(MCP_SERVER))
+      ) {
         internal.push({ id: n.id, name: n.name, success: true, params: n.params ?? {}, message: mcpServerToolText(tools) })
       } else {
         const how = mcp ? `use_mcp_tool with server_name "${MCP_SERVER}" and one of: ${tools.map((x) => x.name).join(", ")}` : `only the XML tools listed in the system reminder (${tools.map((x) => x.name).join(", ")})`

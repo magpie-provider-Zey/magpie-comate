@@ -267,6 +267,43 @@ test("纠偏用解析后的工具 schema：别名 / 大小写 / 标点命中后�
   assert.deepEqual(JSON.parse(out3.calls[0].arguments), { command: "123" })
 })
 
+test("createXmlSplitter：长属性 opener 在任意位置切片都不泄漏半截标记为正文", () => {
+  const block =
+    `<tool_call id="call_${"x".repeat(80)}" name="bash"><arguments>{"command":"ls"}</arguments></tool_call>`
+  const text = `前言 ${block} 后记`
+
+  // 每个切分位置拆成两段 + 逐字符切片
+  for (let i = 1; i < text.length; i++) {
+    const s = createToolCallSplitter({ tools: TOOLS })
+    const a = s.push(text.slice(0, i))
+    const b = s.push(text.slice(i))
+    const e = s.end()
+    const out = a.text + b.text + e.text
+    const calls = [...a.calls, ...b.calls, ...e.calls]
+    assert.equal(out, "前言  后记", `切分点 ${i} 泄漏了标记`)
+    assert.equal(calls.length, 1, `切分点 ${i} 调用数不对`)
+    assert.equal(calls[0].name, "bash")
+  }
+  const s = createToolCallSplitter({ tools: TOOLS })
+  let textOut = ""
+  const calls = []
+  for (const ch of text) {
+    const r = s.push(ch)
+    textOut += r.text
+    calls.push(...r.calls)
+  }
+  const tail = s.end()
+  textOut += tail.text
+  calls.push(...tail.calls)
+  assert.equal(textOut, "前言  后记")
+  assert.deepEqual(calls, [{ id: `call_${"x".repeat(80)}`, name: "bash", arguments: '{"command":"ls"}' }])
+
+  // 流结束时仍未闭合的半截 opener 全部放出为正文
+  const sPartial = createToolCallSplitter({ tools: TOOLS })
+  assert.equal(sPartial.push('前言 <tool_call id="call_').text, "前言 ")
+  assert.equal(sPartial.end().text, '<tool_call id="call_')
+})
+
 test("未知工具或未声明工具：参数原样，不纠偏", () => {
   const s1 = createToolCallSplitter({ tools: TOOLS })
   const out1 = s1.push(

@@ -116,18 +116,22 @@ function parseArgs(a) {
   }
 }
 
+/** Name key ignoring case and punctuation: "UseMcpTool", "use_mcp_tool", "use-mcp-tool" → "usemcptool". */
+export function normToolName(s) {
+  return String(s ?? "").toLowerCase().replace(/[^a-z0-9]/gu, "")
+}
+
 export function matchClientTool(nativeName, tools) {
-  const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/gu, "")
   const exact = tools.find((t) => t.name === nativeName)
   if (exact) return exact
-  const same = tools.filter((t) => norm(t.name) === norm(nativeName))
+  const same = tools.filter((t) => normToolName(t.name) === normToolName(nativeName))
   return same.length === 1 ? same[0] : undefined
 }
 
 export function mapNativeCall(n, tools) {
   if (!tools.length) return undefined
   const p = n.params ?? {}
-  if (n.name === "use_mcp_tool" && typeof p.tool_name === "string") {
+  if (normToolName(n.name) === "usemcptool" && typeof p.tool_name === "string") {
     const tool = tools.find((t) => t.name === p.tool_name) ?? matchClientTool(p.tool_name, tools)
     return tool ? { tool, args: coerceArgs(parseArgs(p.arguments), tool.parameters) } : undefined
   }

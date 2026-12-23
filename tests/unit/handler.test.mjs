@@ -7,9 +7,11 @@ import { createCooldownGate } from "../../src/cooldown.mjs"
 import {
   fakeCatalog,
   fakePacing,
+  jsonFrame,
   jsonResponse,
   makeChatFetch,
   parseClientSse,
+  sseResponse,
   LICENSE,
   LICENSE_B,
   PUBLIC_FLASH,
@@ -344,6 +346,104 @@ test("工具调用参数端到端纠偏：XML 调用里的字符串数组 / 整�
   assert.equal(calls[1].id, "call_b")
   assert.equal(calls[1].function.name, "mcp__shevery-mcp__load_tools")
   assert.deepEqual(JSON.parse(calls[1].function.arguments), { tools: ["shell"] })
+})
+
+test("MCP 模式：skill 名称放宽大小写与标点，Client-Tools / SKILL 返回工具清单文本", async () => {
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "bash",
+        description: "Run shell",
+        parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
+      },
+    },
+  ]
+  for (const [skillName, serverName] of [
+    ["skill", "client_tools"],
+    ["Skill", "Client_Tools"],
+    ["skill", "client-tools"],
+  ]) {
+    let round = 0
+    const { mock, handler } = setup({
+      executeResponse: () => {
+        round += 1
+        const ev =
+          round === 1
+            ? { content: { type: "ANSWER", detail: { toolUse: [{ id: "call_skill_1", name: skillName, input: { name: serverName } }] } } }
+            : { content: { type: "ANSWER", detail: { delta: "工具已列出" } } }
+        return sseResponse([jsonFrame(ev), "data: [DONE]\n\n"])
+      },
+    })
+    const res = await call(
+      handler,
+      { model: PUBLIC_FLASH, messages: [{ role: "user", content: "列工具" }], tools, stream: false },
+      { toolMode: "mcp" },
+    )
+    assert.equal(res.status, 200)
+    const body = await res.json()
+    assert.equal(body.choices[0].message.content, "工具已列出")
+    assert.equal(mock.executeCalls().length, 2)
+    const results = mock.executeCalls()[1].body.toolUseResults
+    assert.equal(results.length, 1)
+    assert.equal(results[0].id, "call_skill_1")
+    assert.equal(results[0].success, true)
+    assert.ok(results[0].message.includes('<server_tool name="bash">'))
+  }
+})
+
+test("MCP 模式：原生 UseMcpTool 名称变体映射为客户端工具调用并按 schema 纠偏", async () => {
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "mcp__phone__android_shell",
+        description: "Run shell on phone",
+        parameters: {
+          type: "object",
+          properties: { command: { type: "string" }, timeout_ms: { type: "integer" } },
+          required: ["command"],
+        },
+      },
+    },
+  ]
+  for (const name of ["use_mcp_tool", "UseMcpTool", "use-mcp-tool"]) {
+    const { handler } = setup({
+      executeEvents: [
+        {
+          content: {
+            type: "ANSWER",
+            detail: {
+              toolUse: [
+                {
+                  id: "call_mcp_1",
+                  name,
+                  input: {
+                    server_name: "client_tools",
+                    tool_name: "mcp__phone__android_shell",
+                    arguments: '{"command":"echo hi","timeout_ms":"15000"}',
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ],
+    })
+    const res = await call(
+      handler,
+      { model: PUBLIC_FLASH, messages: [{ role: "user", content: "跑一下" }], tools, stream: false },
+      { toolMode: "mcp" },
+    )
+    assert.equal(res.status, 200)
+    const body = await res.json()
+    assert.equal(body.choices[0].finish_reason, "tool_calls")
+    const calls = body.choices[0].message.tool_calls
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].id, "call_mcp_1")
+    assert.equal(calls[0].function.name, "mcp__phone__android_shell")
+    assert.deepEqual(JSON.parse(calls[0].function.arguments), { command: "echo hi", timeout_ms: 15000 })
+  }
 })
 
 test("冷却：第一次 execute 429 后，第二次调用不进上游直接 429 且带 retry-after", async () => {

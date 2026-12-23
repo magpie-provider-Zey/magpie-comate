@@ -232,3 +232,34 @@ test("mapNativeCall：use_mcp_tool 与直接命中两路都按 schema 纠偏", (
   assert.equal(loose.tool.name, "mcp__phone__android_shell")
   assert.deepEqual(loose.args, { timeout_ms: 15000 })
 })
+
+test("mapNativeCall：use_mcp_tool 名称放宽大小写与标点（UseMcpTool / use-mcp-tool）", () => {
+  const tools = [TOOL, LOAD_TOOLS, ANDROID_SHELL]
+  for (const name of ["use_mcp_tool", "UseMcpTool", "use-mcp-tool", "USE_MCP_TOOL"]) {
+    const mapped = mapNativeCall(
+      {
+        name,
+        params: {
+          server_name: "client_tools",
+          tool_name: "mcp__shevery-mcp__load_tools",
+          arguments: '{"tools":"[\\"shell\\"]"}',
+        },
+      },
+      tools,
+    )
+    assert.ok(mapped, `${name} 应识别为 use_mcp_tool`)
+    assert.equal(mapped.tool.name, "mcp__shevery-mcp__load_tools")
+    assert.deepEqual(mapped.args, { tools: ["shell"] })
+  }
+
+  // use_mcp_tool 的 tool_name 仍走宽松匹配
+  const looseTarget = mapNativeCall(
+    { name: "UseMcpTool", params: { tool_name: "mcp-phone-android-shell", arguments: '{"command":"echo hi","timeout_ms":"15000"}' } },
+    tools,
+  )
+  assert.equal(looseTarget.tool.name, "mcp__phone__android_shell")
+  assert.deepEqual(looseTarget.args, { command: "echo hi", timeout_ms: 15000 })
+
+  // 缺 tool_name 时不按 use_mcp_tool 映射，也不误绑到别的工具
+  assert.equal(mapNativeCall({ name: "UseMcpTool", params: { arguments: '{"command":"ls"}' } }, tools), undefined)
+})

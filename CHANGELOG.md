@@ -2,6 +2,10 @@
 
 ## 0.1.2 — 未发布（2026-12-21 额度路由修正）
 
+- **MCP / skill 名称匹配放宽大小写与标点**：`src/translate.mjs` 新增导出 `normToolName`（小写 + 去非字母数字），`mapNativeCall` 用它识别 `use_mcp_tool`，`UseMcpTool` / `use-mcp-tool` 同样映射并继续按 schema 纠偏；`src/handler.mjs` 的 `skill` 分支也按同一口径识别工具名与 `client_tools` 服务器名（`Skill` / `Client-Tools` 仍回工具清单文本）。新增 `tests/unit/translate.test.mjs` 与 `tests/unit/handler.test.mjs` 用例。
+- **流式拆分器尾部保留改由 OPENERS 派生**：`src/toolcalls.mjs` 的 `holdTail` 不再写死 24 字符，改为 `MAX_OPENER_LEN`（OPENERS 最长项与 ``` 围栏 3）；补 `tests/unit/toolcalls.test.mjs` 回归用例，长属性 `<tool_call id=...>` 在任意切分点与逐字符输入下都不泄漏半截标记为正文，流结束时全部放出。
+- **未验证**：本轮改动只跑离线单测与 `node scripts/check.mjs`；真机聊天与 `mcp_tool_mode` 未复测。
+
 - **工具参数按 schema 纠偏（issue #1）**：`src/toolcalls.mjs` 新增 `coerceArgs` / `coerceValue` / `matchesSchemaType`；`createToolCallSplitter` 的 `finish()` 统一把模型写成字符串的非字符串参数（如数组 `"[\"shell\"]"`、整数 `"15000"`、布尔 `"true"`、对象 `"{\"a\":1}"`）按工具 `parameters` 还原，覆盖 `<arguments>`、`<parameter>`、纯 JSON、包装器、DeepSeek token、```json 围栏全部解析路径；`src/translate.mjs` 的 `mapNativeCall`（`use_mcp_tool` 与直接命中）同样纠偏。只在解析结果满足声明的类型时替换，string 字段、坏 JSON、无 `type` schema、未知工具与额外字段保持原样，不增删 key、不补默认值。
 
 - **签到误报整号登录失效**：console 端已领到积分、仅 web 端（`dumate.baidu.com` 或备用 `www.dumate.cn`）报过期时，`routine` 不再写 `checkin.signIn = "expired"`，宿主不会把账号标成需重新登录；只有双端都没领到且报过期才下发 `expired`。
