@@ -312,11 +312,12 @@ export function findRawModel(rawList, requested) {
 
 // Snapshot 2026-12-18 of the 18 models this account's /api/v2/api/models/available returned.
 // Only used before login / when the live catalog cannot be read; live always wins.
+// 2026-12-24 live catalog: ernie-5.5-flash-preview reports supportImage=false (aligned below).
 export const STATIC_MODELS_RAW = Object.freeze([
   { modelId: "deepseek-v4-flash_a8668ea86c3d40e7ad1f8ee45715d447", displayName: "Deepseek V4 Flash", maxContextWindow: 1024, ratio: "0.3x", supportImage: false, supportThinking: true, thinkingConfig: null, effortConfig: null },
   { modelId: "deepseek-v4-pro_4ba5277b630243be9eeb19fe48f853fa", displayName: "Deepseek V4 Pro", maxContextWindow: 1024, ratio: "1x", supportImage: false, supportThinking: true, thinkingConfig: null, effortConfig: null },
   { modelId: "deepseek-v4.1-flash_4827e158760447029e6594bb2b1ab066", displayName: "Deepseek V4.1 Flash", maxContextWindow: 1000, ratio: "0.3x", supportImage: true, supportThinking: true, thinkingConfig: { switchable: false }, effortConfig: { defaultLevel: "max", levels: [{ value: "low" }, { value: "high" }, { value: "max" }] } },
-  { modelId: "ernie-5.5-flash-preview_996d9d76bb7c45ecbff286216aaeeab2", displayName: "ERNIE 5.5 Flash Preview", maxContextWindow: 1000, ratio: "0.1x", supportImage: true, supportThinking: true, thinkingConfig: null, effortConfig: null },
+  { modelId: "ernie-5.5-flash-preview_996d9d76bb7c45ecbff286216aaeeab2", displayName: "ERNIE 5.5 Flash Preview", maxContextWindow: 1000, ratio: "0.1x", supportImage: false, supportThinking: true, thinkingConfig: null, effortConfig: null },
   { modelId: "glm-4.7-fc_0b87452a03394418b5c8d5468deff6c7", displayName: "GLM-4.7", maxContextWindow: 200, ratio: "0.5x", supportImage: false, supportThinking: true, thinkingConfig: null, effortConfig: null },
   { modelId: "glm-5-turbo-fc_6748c832242b4bcb8f715c7c7902d1ad", displayName: "GLM-5-Turbo", maxContextWindow: 200, ratio: "1x", supportImage: false, supportThinking: true, thinkingConfig: null, effortConfig: null },
   { modelId: "glm-5.1_a231cc317baf4eaaa0b5afdd4de5f1d9", displayName: "GLM-5.1", maxContextWindow: 256, ratio: "1x", supportImage: false, supportThinking: true, thinkingConfig: null, effortConfig: null },

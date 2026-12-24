@@ -55,7 +55,7 @@ function toComateError(err, license) {
   })
 }
 
-function errorResponseOf(err, license) {
+function errorResponseOf(err, license, modelInfo = {}) {
   const e = toComateError(err, license)
   const headers = {}
   if (e.status === 429) {
@@ -63,7 +63,13 @@ function errorResponseOf(err, license) {
     if (secs) headers["retry-after"] = String(secs)
   }
   if (e.status === 403 || e.status === 402) headers["x-magpie-sign-in"] = "kept"
-  return errorResponse(e.status, e.code, e.message, { headers, hint: e.hint, secrets: [license] })
+  return errorResponse(e.status, e.code, e.message, {
+    headers,
+    hint: e.hint,
+    secrets: [license],
+    model: modelInfo.model ?? e.model,
+    upstreamModel: modelInfo.upstreamModel ?? e.upstreamModel,
+  })
 }
 
 function noteCooldownFailure(cooldown, accountKey, err) {
@@ -288,11 +294,13 @@ export function createChatHandler({ fetchImpl, catalog, sessions, cooldown, paci
     if (!raw) {
       return errorResponse(404, CODES.MODEL_NOT_FOUND, `模型 "${redactText(requested, [license])}" 不在当前账号的 Comate 目录里`, {
         secrets: [license],
+        model: requested,
       })
     }
     const profile = profileOf(raw)
     const publicId = profile.publicId
     const modelKey = profile.id // raw upstream modelId (sent as modelKey)
+    const modelInfo = { model: publicId, upstreamModel: modelKey }
     const accountKey = accountKeyOf(license)
 
     const waitMs = cooldown.remaining(accountKey)
@@ -301,6 +309,7 @@ export function createChatHandler({ fetchImpl, catalog, sessions, cooldown, paci
       return errorResponse(429, CODES.RATE_LIMITED, `文心快码账号冷却中：约 ${secs} 秒后恢复`, {
         headers: { "retry-after": String(secs) },
         hint: "冷却期不会请求上游；请等 Retry-After 后再试。",
+        ...modelInfo,
       })
     }
 
@@ -308,7 +317,7 @@ export function createChatHandler({ fetchImpl, catalog, sessions, cooldown, paci
     try {
       release = await pacing.acquire(accountKey, { signal })
     } catch {
-      return errorResponse(504, CODES.UPSTREAM_TIMEOUT, "请求已取消")
+      return errorResponse(504, CODES.UPSTREAM_TIMEOUT, "请求已取消", { ...modelInfo })
     }
 
     try {
@@ -349,7 +358,7 @@ export function createChatHandler({ fetchImpl, catalog, sessions, cooldown, paci
         const e = toComateError(err, license)
         noteCooldownFailure(cooldown, accountKey, e)
         logger?.warn?.(`comate chat failed: ${e.code} ${e.message}`)
-        return errorResponseOf(e, license)
+        return errorResponseOf(e, license, modelInfo)
       }
 
       const created = Math.floor(Date.now() / 1000)
@@ -380,7 +389,7 @@ export function createChatHandler({ fetchImpl, catalog, sessions, cooldown, paci
           const e = toComateError(err, license)
           noteCooldownFailure(cooldown, accountKey, e)
           logger?.warn?.(`comate chat failed: ${e.code} ${e.message}`)
-          return errorResponseOf(e, license)
+          return errorResponseOf(e, license, modelInfo)
         }
         cooldown.noteSuccess(accountKey)
         const message = { role: "assistant", content: text || (calls.length ? null : "") }
@@ -457,7 +466,7 @@ export function createChatHandler({ fetchImpl, catalog, sessions, cooldown, paci
           } catch (err) {
             const e = toComateError(err, license)
             noteCooldownFailure(cooldown, accountKey, e)
-            send(errorFrame(e))
+            send(errorFrame(e, modelInfo))
             try {
               controller.enqueue(enc.encode("data: [DONE]\n\n"))
             } catch {

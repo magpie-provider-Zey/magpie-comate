@@ -58,7 +58,7 @@ export function errorTypeOf(code) {
   return ERROR_TYPES[code] ?? "api_error"
 }
 
-export function errorBody({ message, code, status, type, hint }) {
+export function errorBody({ message, code, status, type, hint, model, upstreamModel }) {
   const safeMessage = redactText(message || "Comate 请求失败")
   const safeHint = hint ?? hintFor(code)
   return {
@@ -67,6 +67,8 @@ export function errorBody({ message, code, status, type, hint }) {
       type: type || errorTypeOf(code),
       code,
       status,
+      ...(model ? { model: String(model) } : {}),
+      ...(upstreamModel ? { upstreamModel: String(upstreamModel) } : {}),
       ...(safeHint ? { hint: safeHint } : {}),
     },
   }
@@ -77,12 +79,24 @@ export function errorBody({ message, code, status, type, hint }) {
  * @param {number} status
  * @param {string} code one of CODES
  * @param {string} message user-facing (upstream text kept intact)
- * @param {{type?:string, hint?:string, headers?:Record<string,string>, secrets?:string[]}} [opts]
+ * @param {{type?:string, hint?:string, headers?:Record<string,string>, secrets?:string[], model?:string, upstreamModel?:string}} [opts]
  */
 export function errorResponse(status, code, message, opts = {}) {
-  const body = errorBody({ message, code, status, type: opts.type, hint: opts.hint })
+  const body = errorBody({
+    message,
+    code,
+    status,
+    type: opts.type,
+    hint: opts.hint,
+    model: opts.model,
+    upstreamModel: opts.upstreamModel,
+  })
   if (opts.secrets?.length) body.error.message = redactText(body.error.message, opts.secrets)
   const headers = { "content-type": "application/json; charset=utf-8", ...(opts.headers ?? {}) }
+  const modelHeader = opts.upstreamModel || opts.model
+  if (modelHeader && !Object.keys(headers).some((key) => key.toLowerCase() === "x-magpie-error-model")) {
+    headers["x-magpie-error-model"] = String(modelHeader)
+  }
   return new Response(JSON.stringify(body), { status, headers })
 }
 
@@ -151,10 +165,22 @@ export function classifyUpstream({ status = 502, upstreamCode = 0, message = "" 
 }
 
 /** The same shape a streaming error frame carries. */
-export function errorFrame(errLike) {
+export function errorFrame(errLike, modelInfo = {}) {
   const e = errLike ?? {}
   const code = e.code && Object.values(CODES).includes(e.code) ? e.code : CODES.UPSTREAM_ERROR
   const status = Number(e.status) || 502
   const message = redactText(e.message ?? String(e), e.secrets ?? [])
-  return { error: { message, type: errorTypeOf(code), code, status, hint: e.hint ?? hintFor(code) } }
+  const model = modelInfo.model ?? e.model
+  const upstreamModel = modelInfo.upstreamModel ?? e.upstreamModel
+  return {
+    error: {
+      message,
+      type: errorTypeOf(code),
+      code,
+      status,
+      ...(model ? { model: String(model) } : {}),
+      ...(upstreamModel ? { upstreamModel: String(upstreamModel) } : {}),
+      hint: e.hint ?? hintFor(code),
+    },
+  }
 }

@@ -92,6 +92,34 @@ test("errorResponse 形状 {error:{message,type,code,status,hint}} 且消息脱�
   assert.equal(frame.error.hint, hintFor(CODES.UPSTREAM_TIMEOUT))
 })
 
+test("errorResponse / errorFrame 带模型归属：model、upstreamModel 与 x-magpie-error-model 头", async () => {
+  const upstream = "deepseek-v4.1-flash_4827e158760447029e6594bb2b1ab066"
+  const res = errorResponse(429, CODES.RATE_LIMITED, "限流", {
+    headers: { "retry-after": "7" },
+    model: "deepseek-v4.1-flash-1214",
+    upstreamModel: upstream,
+  })
+  assert.equal(res.headers.get("x-magpie-error-model"), upstream)
+  const body = await res.json()
+  assert.equal(body.error.model, "deepseek-v4.1-flash-1214")
+  assert.equal(body.error.upstreamModel, upstream)
+  assert.equal(body.error.code, "rate_limited")
+
+  const onlyModel = await errorResponse(404, CODES.MODEL_NOT_FOUND, "missing", { model: "no-such-model" }).json()
+  assert.equal(onlyModel.error.model, "no-such-model")
+  assert.equal("upstreamModel" in onlyModel.error, false)
+
+  const frame = errorFrame(
+    { code: CODES.RATE_LIMITED, status: 429, message: "限流" },
+    { model: "deepseek-v4.1-flash-1214", upstreamModel: upstream },
+  )
+  assert.equal(frame.error.model, "deepseek-v4.1-flash-1214")
+  assert.equal(frame.error.upstreamModel, upstream)
+  const plain = errorFrame({ code: CODES.UPSTREAM_ERROR, status: 502, message: "x" })
+  assert.equal("model" in plain.error, false)
+  assert.equal("upstreamModel" in plain.error, false)
+})
+
 test("redactText 掩蔽 Bearer / JWT / query key / Cookie / license 精确值 / 手机号", () => {
   const license = "test-license-1234"
   assert.equal(redactText("Authorization: Bearer secret123456"), "Authorization: Bearer ***")

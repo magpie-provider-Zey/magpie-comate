@@ -267,6 +267,8 @@ agentVersion = 12
   - `body.stream_options.include_usage` 为真时追加一个 `choices: []` + `usage` 帧；
   - 末尾 `data: [DONE]`；响应头 `content-type: text/event-stream; charset=utf-8`、`cache-control: no-store`；
   - 流中错误发 `errorFrame`（见 ERROR-CODES.md §6）后补 `data: [DONE]` 并关闭。
+- 错误体（非 2xx 与流式 `error` 帧）带模型归属：`error.model` 为公开 id，`error.upstreamModel` 为实际
+  发往上游的 raw `modelId`；响应头 `x-magpie-error-model` 写 raw `modelId`（未解析到目录时写请求的模型 id）。
 
 ## 5 超时、节流与冷却
 
@@ -382,7 +384,8 @@ agentVersion = 12
 - 公开 id 与 `api.id` 分离：`entry.id` / `entry.name` 给宿主展示与路由；`entry.api.id = raw modelId`，
   `entry.apiId` 同步保留 raw；请求进来时 `findRawModel` 按 raw id、公开 id、去后缀 rawBase（大小写不敏感）
   查找。发送给上游的 `modelKey` 永远是 raw `modelId`；响应 `model` 永远是公开 id。
-- 16 个公开模型均 `supportThinking: true`；`supportImage` 为真 9 个、为假 7 个；`<1M` 的 8 个带 K tag
+- 16 个公开模型均 `supportThinking: true`；`supportImage` 为真 8 个、为假 8 个（2026-12-24 实时目录
+  `ernie-5.5-flash-preview` `supportImage=false`，静态兜底已对齐）；`<1M` 的 8 个带 K tag
   （`200K` ×5、`256K` ×2、`512K` ×1），其余 8 个统一 `limit.context = 1,000,000` 且无 tag。
 - 仅 3 个带 `effortConfig.levels`（`deepseek-v4.1-flash-1214`、`glm-5.3`、`glm-5.3-flash`：`low` / `high` /
   `max`，默认 `max`）；其余 13 个与 `switchable: false` 的模型不生成 `variants`。

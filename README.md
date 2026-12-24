@@ -49,7 +49,8 @@
   最多 200 条）；复用任务失效且未产生输出时回退为新建会话并发送完整 transcript。
 - 请求韧性与错误：首事件先预读（输出前失败走 HTTP 状态码）；流式错误帧带 `code` + `status` + 中文 `hint`；
   401 只用于登录失效，404 只用于模型不存在，不支持端点 `501`，超时落 `503/504`；所有错误文本经
-  `src/redact.mjs` 脱敏。
+  `src/redact.mjs` 脱敏。错误体带 `error.model`（公开 id）与 `error.upstreamModel`（实际发往上游的 raw
+  `modelId`），响应头带 `x-magpie-error-model`（raw `modelId`），429/404/400 都能看出是哪个模型 id。
 - 超时与冷却：JSON 请求 30 秒；SSE 等待响应头 60 秒、空闲 300 秒；非流式总超时 600 秒。
   429 按 `Retry-After`（缺省 60 秒）、402 冷却 30 分钟、403 风控指数退避（30 秒起、封顶 10 分钟）——
   冷却期内本地回 `429 rate_limited` + `Retry-After`，不发上游。每账号 2 并发 / 全局 4 并发 / 起点间隔
@@ -64,7 +65,7 @@ single-flight、失败不缓存；未登录或读取失败回退 `src/models.mjs
 | 公开 id | 显示名 | 上下文 / tag | 倍率 | 看图 | 思考档 |
 |---|---|---|---|---|---|
 | `deepseek-v4.1-flash-1214` | DeepSeek V4.1 Flash 1214 | 1,000,000（1M，无 tag） | 0.3x | 是 | low / high / max（默认 max） |
-| `ernie-5.5-flash-preview` | ERNIE 5.5 Flash Preview | 1,000,000（1M，无 tag） | 0.1x | 是 | 思考开（无档位） |
+| `ernie-5.5-flash-preview` | ERNIE 5.5 Flash Preview | 1,000,000（1M，无 tag） | 0.1x | 否 | 思考开（无档位） |
 | `glm-4.7` | GLM-4.7 | 200,000（tag `200K`） | 0.5x | 否 | 思考开（无档位） |
 | `glm-5-turbo` | GLM-5-Turbo | 200,000（tag `200K`） | 1x | 否 | 思考开（无档位） |
 | `glm-5.1` | GLM-5.1 | 256,000（tag `256K`） | 1x | 否 | 思考开（无档位） |

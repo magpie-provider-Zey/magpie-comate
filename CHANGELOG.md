@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 未发布（2026-12-24 模型 id 排查）
+
+- **模型 id 映射核对**：内置 16 个公开 id 与发往上游的 raw `modelId`（`api.id` / `apiId` / `modelKey`）逐条一致；3426 实发非流式与流式 200，无 OfficeAce 式旧裸 id 映射。
+- **报错带模型归属**：聊天错误体 `error` 增加 `model`（公开 id）与 `upstreamModel`（实际发往上游的 raw `modelId`），响应头加 `x-magpie-error-model`（raw `modelId`）；流式 `error` 帧同步；本地 404、上游 4xx/5xx、本地冷却 429、取消都带。
+- **静态兜底 ernie 看图位对齐**：2026-12-24 账号实时目录 `ernie-5.5-flash-preview` 的 `supportImage` 为 false，`STATIC_MODELS_RAW` 同步为 false（README / docs 计数同步）。
+- **未验证**：上游真实 400/404/429 响应的新字段（离线测试覆盖）；GUI 目检。
+
 ## 0.1.2 — 未发布（2026-12-21 额度路由修正）
 
 - **MCP / skill 名称匹配放宽大小写与标点**：`src/translate.mjs` 新增导出 `normToolName`（小写 + 去非字母数字），`mapNativeCall` 用它识别 `use_mcp_tool`，`UseMcpTool` / `use-mcp-tool` 同样映射并继续按 schema 纠偏；`src/handler.mjs` 的 `skill` 分支也按同一口径识别工具名与 `client_tools` 服务器名（`Skill` / `Client-Tools` 仍回工具清单文本）。新增 `tests/unit/translate.test.mjs` 与 `tests/unit/handler.test.mjs` 用例。

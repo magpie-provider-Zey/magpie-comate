@@ -65,8 +65,9 @@ node scripts/privacy-scan.mjs
 4. **错误码**：只用 `src/errors.mjs` 的 12 个 code；`classifyUpstream` 顺序不能乱（429/RATE_RE 在 403 之前）。
    404 只给 `model_not_found`，不支持端点用 501 `not_implemented`，超时 503/504，`internal_error` 与
    `upstream_error` 分开。每个出口同时带 HTTP status、`error.code`、`error.status`、有信息量的
-   `error.message` 与 `hint`。`errorResponseOf` 在 429 写 `retry-after`，在 403/402 写
-   `x-magpie-sign-in: kept`。详见 `ERROR-CODES.md`。
+   `error.message` 与 `hint`。模型解析成功后的错误都带 `error.model`（公开 id）、`error.upstreamModel`
+   （raw `modelId`）与响应头 `x-magpie-error-model`（raw `modelId`）。`errorResponseOf` 在 429 写
+   `retry-after`，在 403/402 写 `x-magpie-sign-in: kept`。详见 `ERROR-CODES.md`。
 5. **脱敏**：所有错误 / 日志 / 探测 / usage / checkin 文本都过 `src/redact.mjs` 或 `redactText(text, secrets)`；
    `secrets` 带上 License、Cookie 值或 Cookie 头。非法 JSON / SSE 帧只保留脱敏后的片段；控制字符压成空格。
    仓库、日志与测试不保存明文凭据；`uid` / 缓存键用 SHA-256 前缀，不用 License 明文。

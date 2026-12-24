@@ -249,6 +249,9 @@ test("staticModels 16 条（18 条上游行走掉 2 条指纹重复）且公开 
   assert.ok("glm-5.4" in models)
   assert.ok("kimi-k3.1-pro" in models)
   assert.equal(models["glm-4.7"].api.id, "glm-4.7-fc_0b87452a03394418b5c8d5468deff6c7")
+  // 2026-12-24 实时目录：ernie-5.5-flash-preview supportImage=false，静态兜底已对齐
+  assert.equal(models["ernie-5.5-flash-preview"].capabilities.input.image, false)
+  assert.equal(models["ernie-5.5-flash-preview"].attachment, false)
   for (const [id, model] of Object.entries(models)) {
     assert.equal(model.id, id)
     assert.equal(model.free, false)

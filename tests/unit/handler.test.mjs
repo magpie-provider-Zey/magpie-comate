@@ -146,6 +146,46 @@ test("execute 首包前 504/429：给出正确 HTTP 状态、error.code 与 hint
   assert.ok(b429.error.hint.includes("Retry-After"))
 })
 
+test("报错带模型归属：未知模型 404、上游 429、本地冷却 429、流式错误帧都带模型 id", async () => {
+  const { handler } = setup()
+  const unknown = await call(handler, { model: "no-such-model", messages: [{ role: "user", content: "hi" }] })
+  assert.equal(unknown.status, 404)
+  assert.equal(unknown.headers.get("x-magpie-error-model"), "no-such-model")
+  assert.equal((await unknown.json()).error.model, "no-such-model")
+
+  let clock = 1_000_000
+  const cooldown = createCooldownGate({ now: () => clock })
+  const { handler: h429 } = setup({
+    cooldown,
+    executeResponse: () => jsonResponse({ code: 429, message: "限流" }, { status: 200, headers: { "retry-after": "30" } }),
+  })
+  const r429 = await call(h429, { model: PUBLIC_FLASH, messages: [{ role: "user", content: "hi" }] })
+  assert.equal(r429.status, 429)
+  assert.equal(r429.headers.get("x-magpie-error-model"), RAW_FLASH)
+  const b429 = await r429.json()
+  assert.equal(b429.error.model, PUBLIC_FLASH)
+  assert.equal(b429.error.upstreamModel, RAW_FLASH)
+
+  const cooled = await call(h429, { model: PUBLIC_FLASH, messages: [{ role: "user", content: "hi" }] })
+  assert.equal(cooled.status, 429)
+  assert.equal(cooled.headers.get("x-magpie-error-model"), RAW_FLASH)
+  const cooledBody = await cooled.json()
+  assert.equal(cooledBody.error.model, PUBLIC_FLASH)
+  assert.equal(cooledBody.error.upstreamModel, RAW_FLASH)
+
+  const { handler: streamErr } = setup({
+    executeEvents: [
+      { content: { type: "ANSWER", detail: { delta: "先" } } },
+      { content: { type: "EXCEPTION", detail: { exceptionMsg: "boom" } } },
+    ],
+  })
+  const res = await call(streamErr, { model: PUBLIC_FLASH, messages: [{ role: "user", content: "hi" }], stream: true })
+  const { frames } = parseClientSse(await res.text())
+  const errFrame = frames.find((frame) => frame.error)
+  assert.equal(errFrame.error.model, PUBLIC_FLASH)
+  assert.equal(errFrame.error.upstreamModel, RAW_FLASH)
+})
+
 test("流式请求在首包前出错：返回对应 HTTP 状态的 JSON 错误", async () => {
   const { handler } = setup({
     executeResponse: () => jsonResponse({ code: 504, message: "执行超时" }, { status: 200 }),

@@ -15,6 +15,8 @@
     "type": "api_error",
     "code": "upstream_timeout",
     "status": 504,
+    "model": "deepseek-v4.1-flash-1214",
+    "upstreamModel": "deepseek-v4.1-flash_4827e158760447029e6594bb2b1ab066",
     "hint": "等文心快码响应超时：可重试，或缩短输入后重试。"
   }
 }
@@ -25,7 +27,10 @@
   `rate_limit_error` / `api_error`）。
 - `error.code`：本文件 §3 的 12 个稳定词之一，必填。
 - `error.status`：与 HTTP 状态码一致，host/agent 在流式错误帧里只能靠它判断。
+- `error.model`：可选，请求解析出的公开模型 id（目录里可见的 `id`）；未知模型 404 写请求的模型 id。
+- `error.upstreamModel`：可选，实际发给上游的 raw `modelId`（`api.id` / `modelKey`）；只有目录解析成功后才带。
 - `error.hint`：中文可执行提示；`errorBody` 只在非空时写入，`errorFrame` 始终写 `hint` 字段。
+- 响应头 `x-magpie-error-model`：有 `upstreamModel` 写 raw `modelId`，否则有 `model` 写 `model`；流式错误帧同样带这两个字段。
 
 ## 2 状态码 → 宿主行为
 
@@ -119,10 +124,11 @@
 
 ### `errorResponseOf` 的响应头与重定向
 
-`handler.mjs` 的 `errorResponseOf(err, license)` 是所有聊天路径错误的统一出口：
+`handler.mjs` 的 `errorResponseOf(err, license, modelInfo)` 是所有聊天路径错误的统一出口：
 
 - `429` 且 `retryAfterMs > 0`：`retry-after: <ceil(retryAfterMs / 1000)>`（至少 1 秒）。
 - `403` 或 `402`：`x-magpie-sign-in: kept`（不标记账号失效）。
+- `x-magpie-error-model: <raw modelId>`，错误体带 `model`（公开 id）与 `upstreamModel`（raw `modelId`）；模型解析成功后的所有聊天错误（上游 4xx/5xx、超时、本地冷却 429、取消、流式错误帧）都带。
 - `message` 与 `opts.secrets=[license]` 再经 `redactText` 脱敏。
 - `hint` 优先用 `ComateError.hint`，否则 `hintFor(code)`。
 - 目录读取失败（`handler` 读 catalog 的 catch）也按同一分类出口；`403` / `402` 加 `x-magpie-sign-in: kept`。
@@ -199,3 +205,4 @@ data: [DONE]
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1 | 2026-12-18 | 首版，对应 `magpie-comate` 0.1.0：12 个冻结 code、`classifyUpstream` 映射、`errorResponseOf` 响应头、hint、流式错误帧与验收清单。 |
+| v2 | 2026-12-24 | 错误体新增可选 `error.model` / `error.upstreamModel` 与响应头 `x-magpie-error-model`（实际发往上游的 raw `modelId`），流式错误帧同步。 |
