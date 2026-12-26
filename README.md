@@ -11,7 +11,7 @@
 [![channel](https://img.shields.io/badge/channel-Zulu%20agent-2f81f7)](#通道)
 [![license](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
 
-<sub>私人仓库 · 仅限受邀成员使用 · 维护 <a href="https://github.com/Zey0829">Zey0829</a></sub>
+<sub>非官方 · 独立分支 · 维护 <a href="https://github.com/Zey0829">Zey0829</a></sub>
 
 </div>
 
